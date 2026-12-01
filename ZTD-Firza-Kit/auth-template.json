@@ -1,0 +1,5 @@
+{
+  "device_id": "raspi-XXXXXXXX",
+  "origin": "https://10.33.102.142",
+  "discovery_token": "REPLACE_WITH_ONE_TIME_DISCOVERY_TOKEN_FROM_ISSUER"
+}

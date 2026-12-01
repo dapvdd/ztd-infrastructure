@@ -1,0 +1,4 @@
+ztd-golden-arm64.img
+auth.json
+.ztd-inject-runner.sh
+.tmp-*
