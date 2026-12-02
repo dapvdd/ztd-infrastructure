@@ -625,8 +625,8 @@ h2 {
   border: 0;
   border-radius: 10px;
   padding: 11px 16px;
-  color: white;
-  background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+  color: #04121f;
+  background: #38bdf8;
   font-weight: 700;
   cursor: pointer;
 }

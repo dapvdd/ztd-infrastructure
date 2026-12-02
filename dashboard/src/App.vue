@@ -114,8 +114,8 @@ import './assets/control-plane.css'
   border-radius: 14px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #38bdf8, #8b5cf6);
-  color: white;
+  background: #38bdf8;
+  color: #04121f;
   font-weight: 800;
   font-size: 1.2rem;
 }

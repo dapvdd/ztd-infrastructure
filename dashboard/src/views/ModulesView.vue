@@ -505,8 +505,8 @@ h4 {
   border: 0;
   border-radius: 10px;
   padding: 11px 16px;
-  color: white;
-  background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+  color: #04121f;
+  background: #38bdf8;
   font-weight: 700;
   cursor: pointer;
 }
@@ -754,7 +754,7 @@ h4 {
   place-items: center;
   border-radius: 13px;
   color: white;
-  background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+  background: #0ea5e9;
   font-weight: 800;
 }
 

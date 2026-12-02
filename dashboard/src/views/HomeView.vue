@@ -1239,8 +1239,8 @@ button:not(:disabled):hover {
 }
 
 .primary-button {
-  background: linear-gradient(135deg, #38bdf8, #8b5cf6);
-  color: white;
+  background: #38bdf8;
+  color: #04121f;
 }
 
 .ghost-button {
@@ -1482,7 +1482,7 @@ button:not(:disabled):hover {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  background: #0ea5e9;
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -1731,7 +1731,7 @@ button:not(:disabled):hover {
   flex: 1;
   min-width: 12px;
   border-radius: 8px 8px 0 0;
-  background: linear-gradient(180deg, #7dd3fc 0%, #8b5cf6 100%);
+  background: #38bdf8;
   box-shadow: 0 8px 18px rgba(125, 211, 252, 0.25);
 }
 

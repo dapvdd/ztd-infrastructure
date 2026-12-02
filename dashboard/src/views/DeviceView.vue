@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchDevice, fetchDeviceMetrics, fetchDeviceTelemetry, fetchDeviceLogs } from '@/api/dashboardApi'
 import { resolveMetric, formatPercent, formatTemperature, humanizeMetricReason } from '@/utils/deviceMetrics.mjs'
+import DeploymentPipeline from '@/components/DeploymentPipeline.vue'
+import { resolvePipelineStages, PIPELINE_POLL_INTERVAL_MS } from '@/utils/deploymentPipeline.mjs'
 
 const route = useRoute()
 const device = ref(null)
@@ -13,13 +15,72 @@ const metrics = ref(null)
 const telemetry = ref([])
 const logs = ref([])
 const errors = ref({})
+const pipelineError = ref('')
+const pipelineLoading = ref(false)
 let generation = 0
+let pollTimer = null
+let pipelineInFlight = false
 const time = (value) => value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString() : 'Unknown'
 const status = computed(() => ['ONLINE', 'OFFLINE'].includes(device.value?.status?.toUpperCase()) ? device.value.status.toUpperCase() : 'UNKNOWN')
 const metricCards = computed(() => [
   { label: 'CPU utilization', ...resolveMetric(metrics.value, 'cpu.utilization_percent', metrics.value?.cpu?.utilization_percent, formatPercent) },
   { label: 'CPU temperature', ...resolveMetric(metrics.value, 'cpu_temperature.value', metrics.value?.cpu_temperature?.value, value => formatTemperature(value, metrics.value?.cpu_temperature?.unit)) },
 ])
+// Pipeline stages resolve only from data the backend reported (device record +
+// deployment logs). The provisioning V2 payload is not wired yet: its endpoint
+// path must be confirmed against the live bundle first, so stages without a
+// data source honestly report "No data yet" (see deploymentPipeline.mjs).
+const pipelineStages = computed(() => resolvePipelineStages({ device: device.value, logs: logs.value }))
+
+// Shared log refresh: used by the initial load and by the pipeline poller so
+// there is a single writer for the deployment history.
+async function refreshPipeline(id, token) {
+  if (pipelineInFlight) return
+  pipelineInFlight = true
+  pipelineLoading.value = true
+  try {
+    const value = await fetchDeviceLogs(id)
+    if (token !== generation) return
+    if (!Array.isArray(value)) throw new Error('Unexpected API response.')
+    logs.value = value
+    pipelineError.value = ''
+    delete errors.value['deployment history']
+  } catch (failure) {
+    if (token === generation) {
+      pipelineError.value = failure.message
+      errors.value['deployment history'] = failure.message
+    }
+  } finally {
+    pipelineInFlight = false
+    if (token === generation) pipelineLoading.value = false
+  }
+}
+
+const startPipelinePolling = () => {
+  if (pollTimer) return
+  pollTimer = setInterval(() => {
+    // One request in flight at most; a slow response skips the next tick
+    // instead of stacking requests. No polling while the tab is hidden.
+    if (document.hidden || pipelineInFlight) return
+    refreshPipeline(String(route.params.deviceId), generation)
+  }, PIPELINE_POLL_INTERVAL_MS)
+}
+
+const stopPipelinePolling = () => {
+  if (!pollTimer) return
+  clearInterval(pollTimer)
+  pollTimer = null
+}
+
+// On return to a visible tab, refresh once and resume polling.
+const handleVisibilityChange = () => {
+  if (document.hidden) {
+    stopPipelinePolling()
+    return
+  }
+  refreshPipeline(String(route.params.deviceId), generation)
+  startPipelinePolling()
+}
 async function load() {
   const token = ++generation
   const id = String(route.params.deviceId)
@@ -39,7 +100,6 @@ async function load() {
     await Promise.all([
       ['metrics', fetchDeviceMetrics, metrics],
       ['telemetry', fetchDeviceTelemetry, telemetry],
-      ['deployment history', fetchDeviceLogs, logs],
     ].map(async ([name, fetcher, target]) => {
       try {
         const value = await fetcher(id)
@@ -50,6 +110,8 @@ async function load() {
         if (token === generation) errors.value[name] = failure.message
       }
     }))
+    // Deployment history doubles as the pipeline data source.
+    await refreshPipeline(id, token)
   } catch (failure) {
     if (token !== generation) return
     notFound.value = failure.status === 404
@@ -59,7 +121,15 @@ async function load() {
   }
 }
 watch(() => route.params.deviceId, load, { immediate: true })
-onBeforeUnmount(() => { generation++ })
+onMounted(() => {
+  startPipelinePolling()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+onBeforeUnmount(() => {
+  generation++
+  stopPipelinePolling()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+})
 </script>
 
 <template>
@@ -76,6 +146,7 @@ onBeforeUnmount(() => { generation++ })
         <dl><dt>Device ID</dt><dd>{{ device.id }}</dd><dt>Status</dt><dd>{{ status }}</dd><dt>Room</dt><dd>{{ device.room_id || 'Not reported' }}</dd><dt>IP address</dt><dd>{{ device.ip_address || 'Not reported' }}</dd><dt>Registered</dt><dd>{{ time(device.created_at) }}</dd><dt>Last heartbeat</dt><dd>{{ time(device.last_seen) }}</dd></dl>
         <RouterLink :to="{ path: '/modules', query: { device: device.id } }">Configure modules for this device</RouterLink>
       </article>
+      <DeploymentPipeline :stages="pipelineStages" :loading="pipelineLoading" :error="pipelineError" />
       <p v-for="(message, section) in errors" :key="section" role="alert">Could not load {{ section }}: {{ message }}. Use Refresh device to retry.</p>
       <div class="control-grid"><article v-for="metric in metricCards" :key="metric.label" class="control-card"><h3>{{ metric.label }}</h3><strong>{{ metric.text }}</strong><p v-if="metric.reason">{{ humanizeMetricReason(metric.reason) }}</p></article></div>
       <article class="control-card"><h3>Installed modules</h3><p>Last successful module states reported by the backend; not a live inventory.</p><ul v-if="device.modules?.length"><li v-for="module in device.modules" :key="module">{{ module }}</li></ul><p v-else>No installed modules reported.</p></article>
