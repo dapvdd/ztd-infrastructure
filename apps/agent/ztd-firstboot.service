@@ -1,0 +1,23 @@
+[Unit]
+Description=ZTD protected headless discovery and ongoing configuration
+After=NetworkManager.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+ConditionPathExists=!/var/lib/ztd-bootstrap/firstboot.done
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+UMask=0077
+EnvironmentFile=-/etc/ztd/firstboot.env
+ExecStart=/usr/bin/python3 /opt/ztd-bootstrap/firstboot.py --once
+ExecStartPost=/usr/bin/touch /var/lib/ztd-bootstrap/firstboot.done
+Restart=no
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
