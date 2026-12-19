@@ -7,3 +7,13 @@ backups/*
 Thumbs.db
 __pycache__/
 *.pyc
+
+# Generated / local artifacts
+node_modules/
+dist/
+build/
+.next/
+.vscode/
+*.bak
+*.bak-*
+.env
